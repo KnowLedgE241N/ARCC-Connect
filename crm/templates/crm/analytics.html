@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+
+{% block content %}
+
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+
+<style>
+  .analytics-wrap{ max-width: 1200px; margin: 0 auto; }
+  .analytics-hero{
+    background: linear-gradient(120deg, #ffffff 0%, #f8fafc 55%, #eef2f7 100%);
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 16px 18px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.04);
+  }
+  .analytics-hero h2{
+    font-size: 18px;
+    font-weight: 800;
+    color: #111827;
+    margin: 0 0 6px 0;
+  }
+  .analytics-hero p{
+    margin: 0;
+    color: #6b7280;
+    font-size: 13px;
+  }
+  .kpi-grid{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+  }
+  @media (max-width: 992px){ .kpi-grid{ grid-template-columns: repeat(2, 1fr);} }
+  @media (max-width: 520px){ .kpi-grid{ grid-template-columns: 1fr;} }
+  .kpi{
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.04);
+    padding: 14px;
+  }
+  .kpi .label{ color:#6b7280; font-weight:700; font-size:12px; letter-spacing:.2px; }
+  .kpi .value{ font-size: 24px; font-weight: 800; color:#111827; margin-top: 6px; }
+  .kpi .sub{ color:#6b7280; font-size: 12px; margin-top: 6px; }
+
+  .panel-grid{
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .panel-grid-3{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+  }
+  @media (max-width: 992px){
+    .panel-grid{ grid-template-columns: 1fr; }
+    .panel-grid-3{ grid-template-columns: 1fr; }
+  }
+  .panel{
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.04);
+    padding: 14px;
+    overflow: hidden;
+  }
+  .panel h5{
+    font-size: 14px;
+    font-weight: 800;
+    color:#111827;
+    margin: 0 0 6px 0;
+  }
+  .panel .muted{
+    color:#6b7280;
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+  .insight{
+    display: grid;
+    gap: 8px;
+    font-size: 12px;
+    color: #6b7280;
+  }
+  .insight strong{
+    color: #111827;
+    font-weight: 700;
+  }
+  .mini-table{
+    width: 100%;
+    font-size: 12px;
+    border-collapse: collapse;
+  }
+  .mini-table th,
+  .mini-table td{
+    padding: 8px 6px;
+    border-bottom: 1px solid #f1f5f9;
+    text-align: left;
+  }
+  .mini-table th{
+    color: #6b7280;
+    font-weight: 700;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .3px;
+  }
+</style>
+
+<div class="analytics-wrap">
+  <div class="analytics-hero fx-in">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+      <div>
+        <h2>Program Analytics</h2>
+        <p>Overview of form activity, coverage, and audience breakdowns.</p>
+      </div>
+      {% if forms %}
+        <div>
+          <label class="form-label fw-semibold mb-1" style="font-size:12px;">Form</label>
+          <select id="form_id" class="form-select form-select-sm">
+            <option value="all" {% if form_id == "all" or not form_def %}selected{% endif %}>All</option>
+            {% for f in forms %}
+              <option value="{{ f.id }}" {% if form_def and f.id == form_def.id %}selected{% endif %}>{{ f.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if not forms %}
+    <div class="alert alert-warning mt-3">No forms exist yet. Create a form first.</div>
+  {% else %}
+
+  <div class="kpi-grid">
+    <div class="kpi fx-in fx-in-delay-1">
+      <div class="label">Total submissions</div>
+      <div class="value">{{ kpis.total|default:"0" }}</div>
+      <div class="sub">All time</div>
+    </div>
+    <div class="kpi fx-in fx-in-delay-2">
+      <div class="label">Last 7 days</div>
+      <div class="value">{{ kpis.last_7|default:"0" }}</div>
+      <div class="sub">Rolling week</div>
+    </div>
+    <div class="kpi fx-in fx-in-delay-3">
+      <div class="label">Unique people</div>
+      <div class="value">{{ kpis.unique_people|default:"0" }}</div>
+      <div class="sub">Based on DOB + postcode</div>
+    </div>
+    <div class="kpi fx-in fx-in-delay-4">
+      <div class="label">DOB coverage</div>
+      <div class="value">{% if kpis.dob_coverage != None %}{{ kpis.dob_coverage }}%{% else %}-{% endif %}</div>
+      <div class="sub">Submissions with DOB</div>
+    </div>
+  </div>
+
+  <div class="panel-grid">
+    <div class="panel fx-in fx-in-delay-2">
+      <h5>Weekly submissions</h5>
+      <div class="muted">Last 12 weeks</div>
+      <div id="chart-weekly" style="min-height: 280px;"></div>
+    </div>
+  </div>
+
+  <div class="panel-grid-3">
+    <div class="panel fx-in fx-in-delay-2">
+      <h5>Gender mix</h5>
+      <div class="muted">Reported gender</div>
+      <div id="chart-gender" style="min-height: 240px;"></div>
+    </div>
+    <div class="panel fx-in fx-in-delay-3">
+      <h5>Age bands</h5>
+      <div class="muted">Derived from date of birth</div>
+      <div id="chart-age" style="min-height: 240px;"></div>
+    </div>
+    <div class="panel fx-in fx-in-delay-4">
+      <h5>Data coverage</h5>
+      <div class="muted">Fields with usable data</div>
+      <div class="insight">
+        <div><strong>Date of birth</strong> {% if data_coverage.dob != None %}{{ data_coverage.dob }}%{% else %}-{% endif %}</div>
+        <div><strong>Postcode</strong> {% if data_coverage.postcode != None %}{{ data_coverage.postcode }}%{% else %}-{% endif %}</div>
+        <div><strong>Gender</strong> {% if data_coverage.gender != None %}{{ data_coverage.gender }}%{% else %}-{% endif %}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-grid" style="grid-template-columns: 1fr; margin-top: 14px;">
+    <div class="panel fx-in fx-in-delay-3">
+      <h5>Top postcodes</h5>
+      <div class="muted">Most frequent submissions</div>
+      <table class="mini-table">
+        <thead>
+          <tr>
+            <th>Postcode</th>
+            <th>Submissions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if top_postcodes %}
+            {% for row in top_postcodes %}
+              <tr>
+                <td>{{ row.postcode }}</td>
+                <td>{{ row.count }}</td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="2">No postcode data yet.</td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{{ weekly_series|json_script:"weeklySeries" }}
+{{ gender_dist|json_script:"genderDist" }}
+{{ age_bands|json_script:"ageBands" }}
+
+<script>
+  const weeklySeries = JSON.parse(document.getElementById("weeklySeries").textContent || "[]");
+  const genderDist = JSON.parse(document.getElementById("genderDist").textContent || "[]");
+  const ageBands = JSON.parse(document.getElementById("ageBands").textContent || "[]");
+
+  const weeklyLabels = weeklySeries.map(x => x.week);
+  const weeklyCounts = weeklySeries.map(x => x.count);
+
+  new ApexCharts(document.querySelector("#chart-weekly"), {
+    chart: {
+      type: "area",
+      height: 280,
+      toolbar: { show: false },
+      zoom: { enabled: false },
+      animations: { enabled: true, easing: "easeinout", speed: 450 },
+    },
+    dataLabels: { enabled: false },
+    stroke: { curve: "smooth", width: 2 },
+    grid: { borderColor: "#eef2f7" },
+    xaxis: { categories: weeklyLabels, labels: { rotate: -45 } },
+    yaxis: { min: 0, forceNiceScale: true },
+    series: [{ name: "Submissions", data: weeklyCounts }],
+    fill: {
+      type: "gradient",
+      gradient: { shadeIntensity: 0.3, opacityFrom: 0.35, opacityTo: 0.05 },
+    }
+  }).render();
+
+  const genderLabels = genderDist.map(x => x.label);
+  const genderCounts = genderDist.map(x => x.count);
+
+  new ApexCharts(document.querySelector("#chart-gender"), {
+    chart: { type: "bar", height: 240, toolbar: { show: false } },
+    series: [{ name: "Submissions", data: genderCounts.length ? genderCounts : [0] }],
+    xaxis: { categories: genderLabels.length ? genderLabels : ["No data"] },
+    grid: { borderColor: "#eef2f7" },
+    plotOptions: { bar: { columnWidth: "55%", borderRadius: 6 } }
+  }).render();
+
+  const ageLabels = ageBands.map(x => x.label);
+  const ageCounts = ageBands.map(x => x.count);
+
+  new ApexCharts(document.querySelector("#chart-age"), {
+    chart: { type: "bar", height: 240, toolbar: { show: false } },
+    series: [{ name: "People", data: ageCounts.length ? ageCounts : [0] }],
+    xaxis: { categories: ageLabels.length ? ageLabels : ["No data"] },
+    grid: { borderColor: "#eef2f7" },
+    plotOptions: { bar: { columnWidth: "55%", borderRadius: 6 } }
+  }).render();
+
+  document.getElementById("form_id")?.addEventListener("change", (e) => {
+    const id = e.target.value;
+    window.location.href = `/analytics/?form_id=${encodeURIComponent(id)}`;
+  });
+</script>
+
+{% endif %}
+{% endblock %}

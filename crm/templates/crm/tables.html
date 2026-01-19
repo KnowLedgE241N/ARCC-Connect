@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load crm_extras %}
+{% block title %}Tables{% endblock %}
+{% block content %}
+
+<script src="https://unpkg.com/htmx.org@1.9.12"></script>
+
+<style>
+  /* Compact inline edit fields for seamless table editing */
+  tr.inline-edit td { padding-top: 4px; padding-bottom: 4px; }
+  tr.inline-edit input,
+  tr.inline-edit select,
+  tr.inline-edit textarea {
+    font-size: 12px;
+    padding: 2px 6px;
+    height: auto;
+    width: fit-content;
+    min-width: 8ch;
+    max-width: 100%;
+  }
+  tr.inline-edit textarea {
+    min-height: 28px;
+  }
+  tr.inline-edit .btn { padding: 2px 8px; font-size: 12px; }
+</style>
+
+<h2 class="mb-3">Tables</h2>
+
+<form method="get" class="d-flex gap-2 align-items-center mb-3">
+  <label class="fw-semibold">Choose table:</label>
+  <select name="table" class="form-select" style="max-width: 360px;" onchange="this.form.submit()">
+    {% for t in tables %}
+      <option value="{{ t.key }}" {% if t.key == selected.key %}selected{% endif %}>
+        {{ t.label }}
+      </option>
+    {% endfor %}
+  </select>
+
+  <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search..." style="max-width:240px;">
+  <select name="date" class="form-select" style="max-width: 220px;">
+    <option value="all" {% if date_filter == "all" %}selected{% endif %}>All time</option>
+    <option value="today" {% if date_filter == "today" %}selected{% endif %}>Today</option>
+    <option value="week" {% if date_filter == "week" %}selected{% endif %}>Last 7 days</option>
+    <option value="month" {% if date_filter == "month" %}selected{% endif %}>This month</option>
+    <option value="30d" {% if date_filter == "30d" %}selected{% endif %}>Last 30 days</option>
+  </select>
+
+  <button class="btn btn-primary" type="submit">Filter</button>
+</form>
+
+<div class="table-responsive">
+  <table class="table table-striped table-hover align-middle">
+    <thead>
+      <tr>
+        {% for name in column_names %}
+          <th>{{ name }}</th>
+        {% endfor %}
+        {% if mode == "model" %}
+          <th>Actions</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% include "crm/partials/table_tbody.html" with mode=mode rows=rows column_keys=column_keys column_names=column_names selected=selected %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}

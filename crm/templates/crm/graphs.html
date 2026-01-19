@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+{% block title %}Graphs{% endblock %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+
+<div style="max-width:1200px; margin:0 auto;">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="m-0">Graphs</h2>
+  </div>
+
+  {% if not form_def %}
+    <div class="alert alert-warning">No forms exist yet. Create a form first.</div>
+  {% else %}
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label class="form-label fw-semibold">Form</label>
+          <select id="form_id" class="form-select">
+            {% for f in forms %}
+              <option value="{{ f.id }}" {% if f.id == form_def.id %}selected{% endif %}>
+                {{ f.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-6 col-md-4">
+          <label class="form-label fw-semibold">X axis</label>
+          <select id="x_key" class="form-select">
+            {% for fld in fields %}
+              <option value="{{ fld.key }}">{{ fld.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-6 col-md-4">
+          <label class="form-label fw-semibold">Y axis</label>
+          <select id="y_key" class="form-select">
+            {% for fld in fields %}
+              <option value="{{ fld.key }}">{{ fld.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="mt-3">
+        <label class="form-label fw-semibold">Graph type</label>
+        <div class="graph-type">
+          <button class="graph-type__btn is-active" data-type="scatter" type="button" title="Scatter">
+            <span class="graph-type__icon">
+              <svg viewBox="0 0 64 48" aria-hidden="true">
+                <circle cx="10" cy="36" r="3"></circle>
+                <circle cx="22" cy="28" r="3"></circle>
+                <circle cx="34" cy="20" r="3"></circle>
+                <circle cx="46" cy="12" r="3"></circle>
+                <circle cx="54" cy="24" r="3"></circle>
+              </svg>
+            </span>
+            Scatter
+          </button>
+          <button class="graph-type__btn" data-type="line" type="button" title="Line">
+            <span class="graph-type__icon">
+              <svg viewBox="0 0 64 48" aria-hidden="true">
+                <polyline points="4,36 18,28 30,30 42,18 58,10"></polyline>
+                <circle cx="4" cy="36" r="2"></circle>
+                <circle cx="18" cy="28" r="2"></circle>
+                <circle cx="30" cy="30" r="2"></circle>
+                <circle cx="42" cy="18" r="2"></circle>
+                <circle cx="58" cy="10" r="2"></circle>
+              </svg>
+            </span>
+            Line
+          </button>
+          <button class="graph-type__btn" data-type="bar" type="button" title="Bar">
+            <span class="graph-type__icon">
+              <svg viewBox="0 0 64 48" aria-hidden="true">
+                <rect x="6" y="26" width="10" height="16"></rect>
+                <rect x="22" y="18" width="10" height="24"></rect>
+                <rect x="38" y="10" width="10" height="32"></rect>
+                <rect x="54" y="22" width="6" height="20"></rect>
+              </svg>
+            </span>
+            Bar
+          </button>
+          <button class="graph-type__btn" data-type="area" type="button" title="Area">
+            <span class="graph-type__icon">
+              <svg viewBox="0 0 64 48" aria-hidden="true">
+                <polygon points="4,36 18,30 30,32 42,18 58,12 58,44 4,44"></polygon>
+                <polyline points="4,36 18,30 30,32 42,18 58,12"></polyline>
+              </svg>
+            </span>
+            Area
+          </button>
+          <button class="graph-type__btn" data-type="bar-horizontal" type="button" title="Bar (Horizontal)">
+            <span class="graph-type__icon">
+              <svg viewBox="0 0 64 48" aria-hidden="true">
+                <rect x="10" y="8" width="30" height="6"></rect>
+                <rect x="10" y="20" width="40" height="6"></rect>
+                <rect x="10" y="32" width="22" height="6"></rect>
+              </svg>
+            </span>
+            Bar H
+          </button>
+          <button class="graph-type__btn" data-type="pie" type="button" title="Pie">
+            <span class="graph-type__icon">
+              <svg viewBox="0 0 64 48" aria-hidden="true">
+                <circle cx="24" cy="24" r="14"></circle>
+                <path d="M24 10 A14 14 0 0 1 38 24 L24 24 Z"></path>
+              </svg>
+            </span>
+            Pie
+          </button>
+          <button class="graph-type__btn" data-type="donut" type="button" title="Donut">
+            <span class="graph-type__icon">
+              <svg viewBox="0 0 64 48" aria-hidden="true">
+                <circle cx="24" cy="24" r="14"></circle>
+                <circle cx="24" cy="24" r="6" class="hole"></circle>
+              </svg>
+            </span>
+            Donut
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-3 d-flex gap-2">
+        <button class="btn btn-primary" id="btnPlot">Plot</button>
+        <span class="text-muted" id="meta" style="font-size:12px;"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm">
+    <div class="card-body">
+      <div id="chart" style="min-height:420px;"></div>
+    </div>
+  </div>
+
+  {% endif %}
+</div>
+
+<style>
+  .graph-type{
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .graph-type__btn{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid #d1d5db;
+    background: #ffffff;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #111827;
+    transition: background 160ms ease, transform 160ms ease, border-color 160ms ease;
+  }
+  .graph-type__btn:hover{
+    background: #f3f4f6;
+    transform: translateY(-1px);
+  }
+  .graph-type__btn.is-active{
+    border-color: #111827;
+    background: #e5e7eb;
+  }
+  .graph-type__icon{
+    width: 28px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #ffffff;
+  }
+  .graph-type__icon svg{
+    width: 22px;
+    height: 16px;
+    fill: none;
+    stroke: #111827;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .graph-type__icon rect{
+    fill: #111827;
+    stroke: none;
+  }
+  .graph-type__icon polygon{
+    fill: #e5e7eb;
+    stroke: none;
+  }
+  .graph-type__icon path{
+    fill: #111827;
+    stroke: none;
+  }
+  .graph-type__icon .hole{
+    fill: #ffffff;
+    stroke: none;
+  }
+</style>
+
+<script>
+  let chart = null;
+  let chartType = "scatter";
+  let barHorizontal = false;
+  let lastPoints = [];
+  let currentType = null;
+
+  function buildBins(points, binCount = 6){
+    if(!points.length){
+      return { labels: ["No data"], series: [1] };
+    }
+    const xs = points.map(p => p.x);
+    const min = Math.min(...xs);
+    const max = Math.max(...xs);
+    if(min === max){
+      return { labels: [`${min}`], series: [points.length] };
+    }
+    const size = (max - min) / binCount;
+    const counts = Array.from({ length: binCount }, () => 0);
+    points.forEach((p) => {
+      const idx = Math.min(binCount - 1, Math.floor((p.x - min) / size));
+      counts[idx] += 1;
+    });
+    const labels = counts.map((_, i) => {
+      const a = (min + size * i).toFixed(1);
+      const b = (min + size * (i + 1)).toFixed(1);
+      return `${a} - ${b}`;
+    });
+    return { labels, series: counts };
+  }
+
+  function buildOptions(points){
+    if(chartType === "pie" || chartType === "donut"){
+      const bins = buildBins(points);
+      return {
+        chart: {
+          type: chartType,
+          height: 420,
+          animations: { enabled: true, easing: "easeinout", speed: 450 }
+        },
+        labels: bins.labels,
+        series: bins.series,
+        legend: { position: "bottom" },
+        plotOptions: chartType === "donut" ? { pie: { donut: { size: "70%" } } } : {},
+        dataLabels: { enabled: true },
+      };
+    }
+
+    const opts = {
+      chart: {
+        type: chartType,
+        height: 420,
+        toolbar: { show: true },
+        zoom: { enabled: true },
+        animations: { enabled: true, easing: "easeinout", speed: 450 }
+      },
+      series: [{
+        name: "Points",
+        data: points.map(p => ({ x: p.x, y: p.y }))
+      }],
+      xaxis: { tickAmount: 10 },
+      yaxis: { tickAmount: 10 },
+      grid: { borderColor: "#eef2f7" },
+      markers: { size: 4 },
+      tooltip: { shared: false }
+    };
+    if (chartType === "bar") {
+      opts.plotOptions = { bar: { horizontal: barHorizontal, borderRadius: 6 } };
+    }
+    return opts;
+  }
+
+  function renderChart(points){
+    lastPoints = points;
+    const opts = buildOptions(points);
+
+    if(chart && currentType === chartType){
+      chart.updateOptions(opts, true, true);
+      chart.updateSeries(opts.series || [], true);
+      return;
+    }
+    if(chart){
+      chart.destroy();
+    }
+    chart = new ApexCharts(document.querySelector("#chart"), opts);
+    chart.render();
+    currentType = chartType;
+  }
+
+  async function loadAndPlot(){
+    const formId = document.getElementById("form_id").value;
+    const x = document.getElementById("x_key").value;
+    const y = document.getElementById("y_key").value;
+
+    const res = await fetch(`/graphs/data/?form_id=${encodeURIComponent(formId)}&x=${encodeURIComponent(x)}&y=${encodeURIComponent(y)}`);
+    const data = await res.json();
+
+    if(!data.ok){
+      alert(data.error || "Failed");
+      return;
+    }
+    document.getElementById("meta").textContent = `Showing ${data.count} points`;
+    renderChart(data.points);
+  }
+
+  document.getElementById("btnPlot")?.addEventListener("click", loadAndPlot);
+
+  // Change form reloads page so field list matches that form
+  document.getElementById("form_id")?.addEventListener("change", (e) => {
+    const id = e.target.value;
+    window.location.href = `/graphs/?form_id=${encodeURIComponent(id)}`;
+  });
+
+  // Auto plot on first load
+  if(document.getElementById("btnPlot")) loadAndPlot();
+
+  document.querySelectorAll(".graph-type__btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextType = btn.dataset.type || "scatter";
+      chartType = nextType === "bar-horizontal" ? "bar" : nextType;
+      barHorizontal = nextType === "bar-horizontal";
+      document.querySelectorAll(".graph-type__btn").forEach(b => b.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      renderChart(lastPoints);
+    });
+  });
+</script>
+
+{% endblock %}

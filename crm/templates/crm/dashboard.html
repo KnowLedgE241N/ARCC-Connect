@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- ApexCharts -->
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+
+<style>
+  .dash-wrap{ max-width: 1200px; margin: 0 auto; }
+
+  .kpi-grid{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  @media (max-width: 992px){ .kpi-grid{ grid-template-columns: repeat(2, 1fr);} }
+  @media (max-width: 520px){ .kpi-grid{ grid-template-columns: 1fr;} }
+
+  .kpi{
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.04);
+    padding: 14px 14px;
+    transition: transform 180ms ease, box-shadow 180ms ease;
+  }
+  .kpi:hover{
+    transform: translateY(-2px);
+    box-shadow: 0 14px 28px rgba(0,0,0,.06);
+  }
+  .kpi .label{ color:#6b7280; font-weight:700; font-size:12px; letter-spacing:.2px; }
+  .kpi .value{ font-size: 24px; font-weight: 800; color:#111827; margin-top: 6px; }
+  .kpi .sub{ color:#6b7280; font-size: 12px; margin-top: 6px; }
+
+  .panel-grid{
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin-top: 14px;
+  }
+
+  .panel{
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.04);
+    padding: 14px;
+    overflow: hidden;
+  }
+  .panel h5{
+    font-size: 14px;
+    font-weight: 800;
+    color:#111827;
+    margin: 0 0 8px 0;
+  }
+  .panel .muted{
+    color:#6b7280;
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+
+  /* subtle load-in */
+  .fx-in{
+    opacity: 0;
+    transform: translateY(10px);
+    animation: fxIn 420ms ease forwards;
+  }
+  .fx-in-delay-1{ animation-delay: 70ms; }
+  .fx-in-delay-2{ animation-delay: 140ms; }
+  .fx-in-delay-3{ animation-delay: 210ms; }
+  .fx-in-delay-4{ animation-delay: 280ms; }
+
+  @keyframes fxIn { to { opacity:1; transform: translateY(0);} }
+</style>
+
+<div class="dash-wrap">
+
+  <!-- KPI cards -->
+  <div class="kpi-grid">
+    <div class="kpi fx-in fx-in-delay-1">
+      <div class="label">Total submissions</div>
+      <div class="value">{{ kpis.total|default:"0" }}</div>
+      <div class="sub">All time</div>
+    </div>
+
+    <div class="kpi fx-in fx-in-delay-2">
+      <div class="label">Submissions this month</div>
+      <div class="value">{{ kpis.this_month|default:"0" }}</div>
+      <div class="sub">From the 1st of the month</div>
+    </div>
+
+    <div class="kpi fx-in fx-in-delay-3">
+      <div class="label">Unique people</div>
+      <div class="value">{{ kpis.unique_people|default:"0" }}</div>
+      <div class="sub">Based on DOB + postcode</div>
+    </div>
+
+    <div class="kpi fx-in fx-in-delay-4">
+      <div class="label">Forms active</div>
+      <div class="value">{{ forms_count|default:"0" }}</div>
+      <div class="sub">With submissions</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="panel-grid" style="grid-template-columns: 1.6fr 1fr;">
+
+    <div class="panel fx-in fx-in-delay-2">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <h5>Activity over time</h5>
+          <div class="muted">All forms</div>
+        </div>
+        <div>
+          <select id="rangeSelect" class="form-select form-select-sm">
+            <option value="7d" {% if range_days == "7d" %}selected{% endif %}>7 days</option>
+            <option value="30d" {% if range_days == "30d" %}selected{% endif %}>30 days</option>
+            <option value="90d" {% if range_days == "90d" %}selected{% endif %}>90 days</option>
+            <option value="365d" {% if range_days == "365d" %}selected{% endif %}>365 days</option>
+          </select>
+        </div>
+      </div>
+      <div id="chart-submissions" style="min-height: 290px;"></div>
+    </div>
+
+    <div class="panel fx-in fx-in-delay-3">
+      <h5>Most active members of the community</h5>
+      <div class="muted">Top 5 by submissions</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Postcode</th>
+              <th class="text-end">Count</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if top_people %}
+              {% for p in top_people %}
+                <tr>
+                  <td>{{ p.name|default:"Unknown" }}</td>
+                  <td>{{ p.postcode|default:"-" }}</td>
+                  <td class="text-end">{{ p.count }}</td>
+                </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="3">No records.</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- Data from Django context -->
+{{ series_counts|json_script:"seriesCounts" }}
+
+<script>
+  let seriesCounts = JSON.parse(document.getElementById("seriesCounts").textContent || "[]");
+
+  function toSeries(data){
+    return {
+      dates: data.map(x => x.date),
+      counts: data.map(x => x.count),
+    };
+  }
+
+  const init = toSeries(seriesCounts);
+
+  const chart = new ApexCharts(document.querySelector("#chart-submissions"), {
+    chart: {
+      type: "area",
+      height: 290,
+      toolbar: { show: false },
+      zoom: { enabled: false },
+      animations: { enabled: true, easing: "easeinout", speed: 450 },
+    },
+    dataLabels: { enabled: false },
+    stroke: { curve: "smooth", width: 2 },
+    grid: { borderColor: "#eef2f7" },
+    xaxis: {
+      categories: init.dates,
+      labels: { rotate: -45 },
+      tickAmount: 8,
+    },
+    yaxis: { min: 0, forceNiceScale: true },
+    series: [{ name: "Submissions", data: init.counts }],
+    fill: {
+      type: "gradient",
+      gradient: { shadeIntensity: 0.3, opacityFrom: 0.35, opacityTo: 0.05 },
+    },
+    tooltip: { x: { format: "yyyy-MM-dd" } }
+  });
+  chart.render();
+
+  async function updateRange(val){
+    const res = await fetch(`/dashboard/data/?range=${encodeURIComponent(val)}`);
+    const data = await res.json();
+    if(!data.ok) return;
+    const next = toSeries(data.series_counts || []);
+    chart.updateOptions({ xaxis: { categories: next.dates } }, false, true);
+    chart.updateSeries([{ name: "Submissions", data: next.counts }], true);
+  }
+
+  document.getElementById("rangeSelect")?.addEventListener("change", (e) => {
+    updateRange(e.target.value);
+  });
+</script>
+
+{% endblock %}

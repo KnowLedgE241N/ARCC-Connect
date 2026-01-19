@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Person Activity{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="m-0">{{ person_label }}</h2>
+  <a class="btn btn-outline-secondary btn-sm" href="{% url 'global_search' %}">Back to search</a>
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <label class="form-label fw-semibold">Filter by form</label>
+    <select id="formFilter" class="form-select form-select-sm" style="max-width: 280px;">
+      <option value="">All forms</option>
+      {% for f in forms %}
+        <option value="{{ f.id }}" {% if selected_form_id == f.id %}selected{% endif %}>{{ f.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+</div>
+
+<div class="list-group">
+  {% for item in items %}
+    <div class="list-group-item">
+      <div class="d-flex justify-content-between">
+        <strong>{{ item.form_name }}</strong>
+        <span class="text-muted small">{{ item.when|date:"d M Y H:i" }}</span>
+      </div>
+      <div class="text-muted small">
+        Submission #{{ item.submission_id }} • Submitted by {{ item.submitted_by }}
+      </div>
+    </div>
+  {% empty %}
+    <div class="alert alert-info">No activity found.</div>
+  {% endfor %}
+</div>
+
+<script>
+  document.getElementById("formFilter")?.addEventListener("change", (e) => {
+    const val = e.target.value;
+    const params = new URLSearchParams({
+      forename: "{{ person_query.forename }}",
+      surname: "{{ person_query.surname }}",
+      postcode: "{{ person_query.postcode }}",
+      dob: "{{ person_query.dob }}",
+    });
+    if (val) params.set("form_id", val);
+    window.location.href = `/search/person/?${params.toString()}`;
+  });
+</script>
+
+{% endblock %}

@@ -1,0 +1,1404 @@
+{% extends "base.html" %}
+{% block title %}Automation{% endblock %}
+
+{% block content %}
+
+<style>
+  .auto-wrap{ max-width: 1200px; margin: 0 auto; }
+  .auto-hero{
+    background: linear-gradient(120deg, #ffffff 0%, #f8fafc 55%, #eef2f7 100%);
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 16px 18px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.04);
+  }
+  .auto-hero h2{
+    font-size: 18px;
+    font-weight: 800;
+    color: #111827;
+    margin: 0 0 6px 0;
+  }
+  .auto-hero p{
+    margin: 0;
+    color: #6b7280;
+    font-size: 13px;
+  }
+  .auto-status{
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .auto-status.is-on{
+    background: #ecfdf3;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+  }
+  .auto-status.is-off{
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+  }
+
+  .builder-grid{
+    display: grid;
+    grid-template-columns: 60px 1fr 340px;
+    gap: 14px;
+    margin-top: 14px;
+  }
+  @media (max-width: 992px){
+    .builder-grid{ grid-template-columns: 1fr; }
+    .auto-sidebar{ display: none; }
+  }
+
+  .auto-sidebar{
+    background: #0b5a92;
+    border-radius: 14px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .side-icon{
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.15);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 800;
+    border: 0;
+    cursor: grab;
+    transition: transform 160ms ease, background 160ms ease;
+  }
+  .side-icon:hover{
+    transform: translateY(-1px);
+    background: rgba(255,255,255,0.25);
+  }
+  .side-icon.icon-trigger{ background: #f97316; }
+  .side-icon.icon-condition{ background: #6366f1; }
+  .side-icon.icon-email{ background: #ef4444; }
+  .side-icon.icon-sms{ background: #22c55e; }
+  .side-icon.icon-lookup{ background: #0ea5e9; }
+
+  .panel{
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.04);
+    padding: 14px;
+  }
+  .panel h5{
+    font-size: 14px;
+    font-weight: 800;
+    color:#111827;
+    margin: 0 0 8px 0;
+  }
+  .panel .muted{
+    color:#6b7280;
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+
+  .canvas{
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.04);
+    padding: 14px;
+    position: relative;
+    min-height: 360px;
+    overflow: hidden;
+    background-image:
+      linear-gradient(#f1f5f9 1px, transparent 1px),
+      linear-gradient(90deg, #f1f5f9 1px, transparent 1px);
+    background-size: 26px 26px;
+  }
+  .canvas-header{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .flow-row{
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  .flow-empty{
+    color: #94a3b8;
+    font-size: 12px;
+    padding: 24px 6px;
+  }
+  .flow-node{
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    padding: 6px 12px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.04);
+    font-size: 12px;
+    font-weight: 700;
+    color: #111827;
+    cursor: grab;
+    user-select: none;
+  }
+  .flow-node.is-dragging{ opacity: 0.6; }
+  .flow-node.drag-over{ outline: 2px dashed #cbd5e1; }
+  .flow-node.is-running{
+    box-shadow: 0 0 0 2px #93c5fd, 0 10px 22px rgba(59, 130, 246, 0.25);
+    border-color: #93c5fd;
+  }
+  .flow-node::after{
+    content: "";
+    position: absolute;
+    right: -18px;
+    top: 50%;
+    width: 16px;
+    border-bottom: 2px dotted #cbd5e1;
+  }
+  .flow-node.is-last::after{ content: none; }
+  .flow-node__icon{
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .flow-node__meta{
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+  .flow-node__meta span{
+    color: #6b7280;
+    font-weight: 600;
+    font-size: 11px;
+  }
+  .node-trigger .flow-node__icon{ background: #f97316; }
+  .node-filter .flow-node__icon{ background: #6366f1; }
+  .node-email .flow-node__icon{ background: #ef4444; }
+  .node-sms .flow-node__icon{ background: #22c55e; }
+  .node-lookup .flow-node__icon{ background: #0ea5e9; }
+
+  .canvas-toolbar{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed #e5e7eb;
+  }
+  .save-row{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .save-row input{
+    min-width: 160px;
+  }
+  .run-once-wrap{
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .run-once-status{
+    font-size: 12px;
+    color: #6b7280;
+  }
+  .run-once-status.is-error{
+    color: #b91c1c;
+  }
+
+  .inspector .row.g-2 > .col-4{ min-width: 0; }
+  .json-preview{
+    background: #0f172a;
+    color: #e5e7eb;
+    border-radius: 10px;
+    padding: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 12px;
+    max-height: 200px;
+    overflow: auto;
+  }
+
+  .modal-mask{
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.4);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+  }
+  .modal-mask.is-open{ display: flex; gap: 12px; }
+  .auto-modal{
+    width: 420px;
+    max-width: calc(100% - 32px);
+    background: #ffffff;
+    border-radius: 14px;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 18px 40px rgba(0,0,0,.2);
+    padding: 14px;
+  }
+  .auto-modal--insert{
+    width: 220px;
+    max-width: 220px;
+  }
+  .auto-modal h5{
+    font-size: 14px;
+    font-weight: 800;
+    color:#111827;
+    margin: 0 0 8px 0;
+  }
+  .modal-actions{
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .modal-insert{
+    border: 1px dashed #e5e7eb;
+    border-radius: 10px;
+    padding: 10px;
+    background: #f9fafb;
+  }
+  .insert-list{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .insert-item{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #111827;
+    cursor: pointer;
+  }
+  .insert-item span{
+    font-weight: 600;
+    color: #6b7280;
+    font-size: 11px;
+  }
+  .modal-insert h6{
+    font-size: 11px;
+    font-weight: 800;
+    color: #111827;
+    margin: 0 0 6px 0;
+  }
+  .modal-insert .muted{
+    font-size: 11px;
+    color: #6b7280;
+    margin-bottom: 6px;
+  }
+  .drag-ghost{
+    position: fixed;
+    z-index: 3000;
+    pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    box-shadow: 0 10px 24px rgba(0,0,0,.2);
+    transform: translate(-50%, -50%);
+  }
+  .workflow-item{
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .workflow-item strong{
+    font-size: 13px;
+  }
+  .workflow-actions{
+    display: flex;
+    gap: 6px;
+  }
+</style>
+
+<div class="auto-wrap">
+  <div class="auto-hero">
+    <h2>Workflow Automation</h2>
+    <p>Mock builder for trigger and action flows. No automation is executed yet.</p>
+    {% if outlook_connected %}
+      <div class="auto-status is-on">
+        Outlook connected{% if outlook_email %}: {{ outlook_email }}{% endif %}
+      </div>
+    {% else %}
+      <div class="auto-status is-off">Outlook not connected</div>
+    {% endif %}
+  </div>
+
+  <div class="builder-grid">
+    <div class="auto-sidebar">
+      <button class="side-icon icon-trigger" type="button" data-block="form" title="Form trigger">F</button>
+      <button class="side-icon icon-condition" type="button" data-block="condition" title="Condition">C</button>
+      <button class="side-icon icon-email" type="button" data-block="email" title="Email">E</button>
+      <button class="side-icon icon-sms" type="button" data-block="sms" title="Text message">S</button>
+      <button class="side-icon icon-lookup" type="button" data-block="lookup" title="Dictionary lookup">D</button>
+    </div>
+
+    <div class="canvas" id="workflowCanvas">
+      <div class="canvas-header">
+        <div>
+          <h5 class="mb-1">Workflow Builder</h5>
+          <div class="muted">Drag and drop feel, mock only</div>
+        </div>
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="newFlowButton">New flow</button>
+      </div>
+
+      <div id="flowNodes" class="flow-row"></div>
+      <div id="flowEmpty" class="flow-empty">Add triggers and actions to build a flow.</div>
+
+      <div class="canvas-toolbar">
+        <div class="run-once-wrap">
+          <button class="btn btn-sm btn-primary" type="button" id="runOnceButton">Run once</button>
+          <div class="run-once-status" id="runOnceStatus"></div>
+        </div>
+        <div class="save-row">
+          <input id="workflowName" class="form-control form-control-sm" placeholder="Workflow name">
+          <button class="btn btn-sm btn-outline-secondary" type="button" id="saveWorkflowButton">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel inspector">
+      <h5>Existing workflows</h5>
+      <div class="muted">Saved automation flows will appear here.</div>
+      <div class="flow-empty" id="workflowEmpty">No workflows yet.</div>
+      <div id="workflowList"></div>
+    </div>
+  </div>
+</div>
+
+{{ fields_by_form|json_script:"fieldsByForm" }}
+{{ forms_data|json_script:"formsList" }}
+{{ workflows|json_script:"workflowsData" }}
+  <script>
+    const OUTLOOK_CONNECT_URL = "{% url 'outlook_connect' %}";
+    const OUTLOOK_DISCONNECT_URL = "{% url 'outlook_disconnect' %}";
+    const OUTLOOK_CONNECTED = {{ outlook_connected|yesno:"true,false" }};
+    const OUTLOOK_EMAIL = "{{ outlook_email|default:''|escapejs }}";
+    const RUN_ONCE_URL = "{% url 'automation_run_once' %}";
+    const WORKFLOW_SAVE_URL = "{% url 'automation_save' %}";
+    const WORKFLOW_DELETE_BASE_URL = "/automation/";
+    const WORKFLOW_LOOKUP_UPLOAD_URL = "{% url 'automation_upload_lookup' %}";
+    const CSRF_TOKEN = "{{ csrf_token }}";
+  </script>
+
+<div class="modal-mask" id="blockModal">
+  <div class="auto-modal">
+    <h5 id="modalTitle">Add block</h5>
+    <div id="modalBody"></div>
+    <div class="modal-actions">
+      <button class="btn btn-sm btn-outline-danger me-auto" type="button" id="modalDelete" style="display:none;">Delete</button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" id="modalCancel">Cancel</button>
+      <button class="btn btn-sm btn-primary" type="button" id="modalSave">Add</button>
+    </div>
+  </div>
+    <div class="auto-modal auto-modal--insert" id="insertModal">
+      <h5>Insert fields</h5>
+      <div class="modal-insert">
+        <div class="muted">Drop tokens into the last active input.</div>
+        <div id="modalInsertList" class="insert-list"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const fieldsByForm = JSON.parse(document.getElementById("fieldsByForm").textContent || "{}");
+  const formsList = JSON.parse(document.getElementById("formsList").textContent || "[]");
+  const MERGE_OPEN = "{% templatetag openvariable %}";
+  const MERGE_CLOSE = "{% templatetag closevariable %}";
+  const flowNodes = document.getElementById("flowNodes");
+  const flowEmpty = document.getElementById("flowEmpty");
+  const blockModal = document.getElementById("blockModal");
+  const workflowCanvas = document.getElementById("workflowCanvas");
+  const modalTitle = document.getElementById("modalTitle");
+  const modalBody = document.getElementById("modalBody");
+  const modalDelete = document.getElementById("modalDelete");
+  const modalCancel = document.getElementById("modalCancel");
+  const modalSave = document.getElementById("modalSave");
+  const insertModal = document.getElementById("insertModal");
+  const modalInsertList = document.getElementById("modalInsertList");
+  const runOnceButton = document.getElementById("runOnceButton");
+  const runOnceStatus = document.getElementById("runOnceStatus");
+  const workflowName = document.getElementById("workflowName");
+  const saveWorkflowButton = document.getElementById("saveWorkflowButton");
+  const workflowList = document.getElementById("workflowList");
+  const workflowEmpty = document.getElementById("workflowEmpty");
+  const newFlowButton = document.getElementById("newFlowButton");
+
+  let flowBlocks = [];
+  let dragId = null;
+  let blockId = 1;
+  let pendingBlock = null;
+  let modalFocusedInput = null;
+  let runOnceBusy = false;
+  let editingBlockId = null;
+  let savedWorkflows = JSON.parse(document.getElementById("workflowsData").textContent || "[]");
+  let activeWorkflowId = null;
+
+  function getTriggerFields(){
+    const lastTrigger = [...flowBlocks].reverse().find(b => b.type === "trigger");
+    const triggerFormId = lastTrigger?.data?.formId;
+    if(!triggerFormId){
+      return [];
+    }
+    return fieldsByForm[triggerFormId] || [];
+  }
+
+  function getInsertFields(){
+    const fields = getTriggerFields();
+    const insert = fields.map(f => ({ key: f.key, label: f.label }));
+    if(flowBlocks.some(b => b.type === "lookup")){
+      insert.push({ key: "lookup_value", label: "Lookup output" });
+    }
+    return insert;
+  }
+
+  function openInsertPanel(){
+    if(!insertModal || !modalInsertList) return;
+    const insertFields = getInsertFields();
+    modalInsertList.innerHTML = "";
+    if(insertFields.length === 0){
+      const empty = document.createElement("div");
+      empty.className = "muted";
+      empty.textContent = "No fields yet";
+      modalInsertList.appendChild(empty);
+    }else{
+      insertFields.forEach((f) => {
+        const item = document.createElement("div");
+        item.className = "insert-item";
+        item.dataset.key = f.key;
+        item.innerHTML = `<div>${f.label}</div><span>${MERGE_OPEN} ${f.key} ${MERGE_CLOSE}</span>`;
+        modalInsertList.appendChild(item);
+      });
+    }
+
+    modalBody.onfocusin = (e) => {
+      if(e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")){
+        modalFocusedInput = e.target;
+      }
+    };
+
+    modalInsertList.onclick = (e) => {
+      const item = e.target.closest(".insert-item");
+      if(!item) return;
+      const key = item.dataset.key;
+      if(!key) return;
+      const target = modalFocusedInput || modalBody.querySelector("input, textarea");
+      if(target){
+        target.value = `${target.value}${MERGE_OPEN} ${key} ${MERGE_CLOSE}`.trim();
+      }
+    };
+
+    modalBody.onmousedown = (e) => {
+      if(e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")){
+        modalFocusedInput = e.target;
+      }
+    };
+  }
+
+  function buildNode(node, isLast){
+    const div = document.createElement("div");
+    div.className = `flow-node ${node.className} ${isLast ? "is-last" : ""}`;
+    div.dataset.id = node.id;
+    div.setAttribute("draggable", "true");
+    div.innerHTML = `
+      <span class="flow-node__icon">${node.icon}</span>
+      <span class="flow-node__meta">
+        <strong>${node.title}</strong>
+        <span>${node.subtitle}</span>
+      </span>`;
+    return div;
+  }
+
+  function renderFlow(){
+    flowNodes.innerHTML = "";
+    if(flowBlocks.length === 0){
+      flowEmpty.style.display = "block";
+    }else{
+      flowEmpty.style.display = "none";
+      flowBlocks.forEach((n, idx) => {
+        flowNodes.appendChild(buildNode(n, idx === flowBlocks.length - 1));
+      });
+    }
+
+    const preview = {
+      flow: flowBlocks.map(b => ({ type: b.type, ...b.data })),
+      note: "Mock only, not saved"
+    };
+  }
+
+  function renderWorkflowList(){
+    if(!workflowList) return;
+    workflowList.innerHTML = "";
+    if(!savedWorkflows.length){
+      if(workflowEmpty) workflowEmpty.style.display = "block";
+      return;
+    }
+    if(workflowEmpty) workflowEmpty.style.display = "none";
+    savedWorkflows.forEach((wf) => {
+      const wrap = document.createElement("div");
+      wrap.className = "workflow-item";
+      const when = wf.updated_at ? new Date(wf.updated_at).toLocaleString() : "";
+      wrap.innerHTML = `
+        <div><strong>${wf.name}</strong></div>
+        <div class="text-muted">${when}</div>
+        <div class="workflow-actions">
+          <button class="btn btn-sm btn-outline-primary" data-action="load" data-id="${wf.id}">Load</button>
+          <button class="btn btn-sm btn-outline-danger" data-action="delete" data-id="${wf.id}">Delete</button>
+        </div>
+      `;
+      workflowList.appendChild(wrap);
+    });
+  }
+
+  function buildNodeMeta(block){
+    if(block.type === "trigger"){
+      return {
+        type: "trigger",
+        className: "node-trigger",
+        icon: "F",
+        title: "Form trigger",
+        subtitle: block.formName || "Select a form",
+        data: block,
+      };
+    }
+    if(block.type === "condition"){
+      const label = `${block.formName || ""} / ${block.fieldLabel || block.fieldKey || ""} ${block.op || ""} ${block.val || "-"}`.trim();
+      return {
+        type: "condition",
+        className: "node-filter",
+        icon: "C",
+        title: "Condition",
+        subtitle: label,
+        data: block,
+      };
+    }
+    if(block.type === "email"){
+      return {
+        type: "email",
+        className: "node-email",
+        icon: "E",
+        title: "Send email",
+        subtitle: `${block.target || ""} - ${block.msg || ""}`.trim(),
+        data: block,
+      };
+    }
+    if(block.type === "sms"){
+      return {
+        type: "sms",
+        className: "node-sms",
+        icon: "S",
+        title: "Send text",
+        subtitle: `${block.target || ""} - ${block.msg || ""}`.trim(),
+        data: block,
+      };
+    }
+    if(block.type === "lookup"){
+      return {
+        type: "lookup",
+        className: "node-lookup",
+        icon: "D",
+        title: "Dictionary lookup",
+        subtitle: `${block.key_col || "key"} -> ${block.value_col || "value"} for "${block.word || "-"}"`,
+        data: block,
+      };
+    }
+    return {
+      type: block.type || "step",
+      className: "",
+      icon: "?",
+      title: "Step",
+      subtitle: "",
+      data: block,
+    };
+  }
+
+  function loadWorkflow(wf){
+    if(!wf) return;
+    activeWorkflowId = wf.id;
+    if(workflowName) workflowName.value = wf.name || "";
+    const blocks = Array.isArray(wf.flow) ? wf.flow : [];
+    flowBlocks = blocks.map((b, idx) => ({
+      id: idx + 1,
+      ...buildNodeMeta(b),
+    }));
+    blockId = flowBlocks.length + 1;
+    renderFlow();
+  }
+
+  function resetFlow(){
+    flowBlocks = [];
+    blockId = 1;
+    activeWorkflowId = null;
+    if(workflowName) workflowName.value = "";
+    setRunStatus("", false);
+    renderFlow();
+  }
+
+  function setRunStatus(message, isError){
+    if(!runOnceStatus) return;
+    runOnceStatus.textContent = message;
+    runOnceStatus.classList.toggle("is-error", Boolean(isError));
+  }
+
+  function getCookie(name){
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if(parts.length === 2) return parts.pop().split(";").shift();
+    return "";
+  }
+
+  function runOnce(){
+    if(runOnceBusy) return;
+    if(flowBlocks.length === 0){
+      setRunStatus("Add at least one block to run.", true);
+      return;
+    }
+
+    runOnceBusy = true;
+    runOnceButton && (runOnceButton.disabled = true);
+    setRunStatus("Running...");
+
+    const nodes = Array.from(flowNodes.querySelectorAll(".flow-node"));
+    nodes.forEach((node, idx) => {
+      setTimeout(() => node.classList.add("is-running"), idx * 120);
+      setTimeout(() => node.classList.remove("is-running"), idx * 120 + 420);
+    });
+
+    const csrf = getCookie("csrftoken") || CSRF_TOKEN;
+    fetch(RUN_ONCE_URL, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrf,
+      },
+      body: JSON.stringify({
+        flow: flowBlocks.map(b => ({ type: b.type, ...b.data })),
+      }),
+    }).then((res) => {
+      if(!res.ok){
+        return res.json().then((data) => Promise.reject(data)).catch(() => {
+          return res.text().then((text) => Promise.reject({
+            error: `HTTP ${res.status}`,
+            detail: text || "",
+          }));
+        });
+      }
+      return res.json();
+    }).then((data) => {
+      const sent = data?.sent || 0;
+      const stamp = new Date().toLocaleTimeString();
+      setRunStatus(`Sent ${sent} email${sent === 1 ? "" : "s"} at ${stamp}.`);
+    }).catch((err) => {
+      if(err && typeof err === "object"){
+        const msg = err.error || err.detail || "Run failed.";
+        const details = Array.isArray(err.errors) && err.errors.length ? ` ${err.errors.join(" | ")}` : "";
+        const extra = err.detail && err.detail !== err.error ? ` ${String(err.detail).trim()}` : "";
+        const maybeCsrf = err.detail && String(err.detail).includes("CSRF") ? " (CSRF token missing or invalid)" : "";
+        setRunStatus(`${msg}${details}${extra}${maybeCsrf}`, true);
+        return;
+      }
+      const msg = String(err || "").trim() || "Run failed.";
+      setRunStatus(msg, true);
+    }).finally(() => {
+      runOnceBusy = false;
+      if(runOnceButton) runOnceButton.disabled = false;
+    });
+  }
+
+  function getFlowPayload(){
+    return flowBlocks.map(b => ({ type: b.type, ...b.data }));
+  }
+
+  function saveWorkflow(){
+    const name = (workflowName && workflowName.value || "").trim();
+    if(!name){
+      setRunStatus("Enter a workflow name before saving.", true);
+      return;
+    }
+    const flow = getFlowPayload();
+    if(!flow.length){
+      setRunStatus("Add at least one block before saving.", true);
+      return;
+    }
+    const csrf = getCookie("csrftoken") || CSRF_TOKEN;
+    fetch(WORKFLOW_SAVE_URL, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrf,
+      },
+      body: JSON.stringify({
+        id: activeWorkflowId,
+        name,
+        flow,
+      }),
+    }).then((res) => {
+      if(!res.ok){
+        return res.json().then((data) => Promise.reject(data));
+      }
+      return res.json();
+    }).then((data) => {
+      if(!data.ok) throw data;
+      const wf = data.workflow;
+      const existing = savedWorkflows.findIndex(w => String(w.id) === String(wf.id));
+      const updated = { ...wf, updated_at: new Date().toISOString() };
+      if(existing > -1){
+        savedWorkflows[existing] = updated;
+      }else{
+        savedWorkflows.unshift(updated);
+      }
+      activeWorkflowId = wf.id;
+      setRunStatus("Workflow saved.", false);
+      renderWorkflowList();
+    }).catch((err) => {
+      const msg = err && err.error ? err.error : "Save failed.";
+      setRunStatus(msg, true);
+    });
+  }
+
+  function deleteWorkflow(id){
+    if(!id) return;
+    const csrf = getCookie("csrftoken") || CSRF_TOKEN;
+    fetch(`${WORKFLOW_DELETE_BASE_URL}${id}/delete/`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "X-CSRFToken": csrf,
+      },
+    }).then((res) => {
+      if(!res.ok){
+        return res.json().then((data) => Promise.reject(data));
+      }
+      return res.json();
+    }).then(() => {
+      savedWorkflows = savedWorkflows.filter(w => String(w.id) !== String(id));
+      if(activeWorkflowId && String(activeWorkflowId) === String(id)){
+        activeWorkflowId = null;
+      }
+      renderWorkflowList();
+    }).catch((err) => {
+      const msg = err && err.error ? err.error : "Delete failed.";
+      setRunStatus(msg, true);
+    });
+  }
+
+  function openModal(type, existing){
+    pendingBlock = { type };
+    editingBlockId = existing ? existing.id : null;
+    modalBody.innerHTML = "";
+    modalTitle.textContent = "Add block";
+    modalFocusedInput = null;
+    if(modalDelete){
+      modalDelete.style.display = editingBlockId ? "inline-flex" : "none";
+      modalDelete.textContent = "Delete";
+    }
+
+    const knownTypes = ["form", "condition", "email", "sms", "lookup"];
+    if(!knownTypes.includes(type)){
+      modalBody.innerHTML = `<div class="muted">Unknown block type.</div>`;
+      blockModal.classList.add("is-open");
+      return;
+    }
+
+    if(type === "form" || type === "condition"){
+      modalTitle.textContent = type === "form" ? "Add form trigger" : "Add condition";
+      modalBody.innerHTML = `
+        ${type === "form" ? `
+        <div class="mb-2">
+          <label class="form-label fw-semibold">Form</label>
+          <select id="modalForm" class="form-select form-select-sm"></select>
+        </div>
+        ` : ""}
+        ${type === "condition" ? `
+        <div class="row g-2 align-items-end">
+          <div class="col-4">
+            <label class="form-label fw-semibold">Field</label>
+            <select id="modalField" class="form-select form-select-sm"></select>
+          </div>
+          <div class="col-4">
+            <label class="form-label fw-semibold">Operator</label>
+            <select id="modalOp" class="form-select form-select-sm">
+              <option value="eq">=</option>
+              <option value="neq">&ne;</option>
+              <option value="contains">Contains</option>
+              <option value="lt">&lt;</option>
+              <option value="lte">&le;</option>
+              <option value="gt">&gt;</option>
+              <option value="gte">&ge;</option>
+              <option value="checked">Checked</option>
+              <option value="unchecked">Not checked</option>
+            </select>
+          </div>
+          <div class="col-4" id="modalValWrap">
+            <label class="form-label fw-semibold">Value</label>
+            <input id="modalVal" class="form-control form-control-sm" placeholder="value">
+          </div>
+        </div>
+        ` : ""}
+      `;
+
+      const modalForm = document.getElementById("modalForm");
+      const modalField = document.getElementById("modalField");
+      const modalOp = document.getElementById("modalOp");
+      const modalVal = document.getElementById("modalVal");
+      const modalValWrap = document.getElementById("modalValWrap");
+
+      if(modalForm){
+        formsList.forEach((item) => {
+          const id = String(item.id);
+          const name = item.name || `Form ${id}`;
+          const newOpt = document.createElement("option");
+          newOpt.value = id;
+          newOpt.textContent = name;
+          modalForm.appendChild(newOpt);
+        });
+      }
+
+      function refreshModalFields(){
+        let formId = modalForm ? modalForm.value : "";
+        if(!formId){
+          const lastTrigger = [...flowBlocks].reverse().find(b => b.type === "trigger");
+          formId = lastTrigger?.data?.formId || "";
+        }
+        const fields = fieldsByForm[formId] || [];
+        modalField.innerHTML = "";
+        if(fields.length === 0){
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "No fields";
+          modalField.appendChild(opt);
+          return;
+        }
+        fields.forEach(f => {
+          const opt = document.createElement("option");
+          opt.value = f.key;
+          opt.textContent = f.label;
+          modalField.appendChild(opt);
+        });
+      }
+
+      function updateModalValueVisibility(){
+        const op = modalOp.value;
+        if(op === "checked" || op === "unchecked"){
+          if(modalVal) modalVal.value = "";
+          if(modalValWrap) modalValWrap.style.display = "none";
+        }else{
+          if(modalValWrap) modalValWrap.style.display = "";
+        }
+      }
+
+      if(type === "condition"){
+        modalForm?.addEventListener("change", refreshModalFields);
+        modalOp.addEventListener("change", updateModalValueVisibility);
+        refreshModalFields();
+        updateModalValueVisibility();
+      }
+      openInsertPanel();
+
+      if(existing){
+        if(existing.data?.formId && modalForm){
+          modalForm.value = String(existing.data.formId);
+        }
+        if(type === "condition"){
+          refreshModalFields();
+        }
+        if(type === "condition" && existing.data?.fieldKey){
+          modalField.value = existing.data.fieldKey;
+        }
+        if(type === "condition" && existing.data?.op){
+          modalOp.value = existing.data.op;
+        }
+        if(type === "condition" && existing.data?.val){
+          modalVal.value = existing.data.val;
+        }
+        if(type === "condition"){
+          updateModalValueVisibility();
+        }
+      }
+    }else if(type === "email" || type === "sms"){
+        modalTitle.textContent = type === "email" ? "" : "Add text message";
+      modalBody.innerHTML = `
+        ${type === "email" ? `
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="fw-bold">Add email action</div>
+            ${OUTLOOK_CONNECTED ? `
+            <div class="d-flex align-items-center gap-2">
+              <div class="text-muted small">${OUTLOOK_EMAIL || "Connected"}</div>
+              <button class="btn btn-outline-secondary btn-sm" type="button" id="modalDisconnectOutlook">Sign out</button>
+            </div>` : `
+            <button class="btn btn-outline-secondary btn-sm" type="button" id="modalConnectOutlook">
+              Connect Outlook
+            </button>`}
+          </div>` : ""}
+        <div class="mb-2">
+          <label class="form-label fw-semibold">To</label>
+          <input id="modalTarget" class="form-control form-control-sm" placeholder="${type === "email" ? "email@example.com" : "+1 555 000"}">
+        </div>
+        ${type === "email" ? `
+        <div class="mb-2">
+          <label class="form-label fw-semibold">Subject</label>
+          <input id="modalSubject" class="form-control form-control-sm" placeholder="Subject">
+        </div>` : ""}
+        <div class="mb-2">
+          <label class="form-label fw-semibold">Message</label>
+          <textarea id="modalMsg" class="form-control form-control-sm" placeholder="Message" rows="3"></textarea>
+        </div>
+      `;
+
+        if(type === "email"){
+          setTimeout(() => {
+            document.getElementById("modalConnectOutlook")?.addEventListener("click", () => {
+              const next = encodeURIComponent(window.location.pathname);
+              window.location.href = `${OUTLOOK_CONNECT_URL}?next=${next}`;
+            });
+            document.getElementById("modalDisconnectOutlook")?.addEventListener("click", () => {
+              const next = encodeURIComponent(window.location.pathname);
+              window.location.href = `${OUTLOOK_DISCONNECT_URL}?next=${next}`;
+            });
+          }, 0);
+        }
+      openInsertPanel();
+
+      if(existing){
+        if(existing.data?.target){
+          document.getElementById("modalTarget").value = existing.data.target;
+        }
+        if(type === "email" && existing.data?.subject){
+          document.getElementById("modalSubject").value = existing.data.subject;
+        }
+        if(existing.data?.msg){
+          document.getElementById("modalMsg").value = existing.data.msg;
+        }
+      }
+    }else if(type === "lookup"){
+      modalTitle.textContent = "Add dictionary lookup";
+      modalBody.innerHTML = `
+        <div class="mb-2">
+          <label class="form-label fw-semibold">Data file (CSV or Excel)</label>
+          <input id="lookupFile" type="file" class="form-control form-control-sm" accept=".csv,.xlsx">
+          <div class="muted mt-1" style="font-size:11px;">Mock reads CSV columns. Excel parsing is not implemented.</div>
+          <div class="muted mt-1" style="font-size:11px;" id="lookupFileStatus"></div>
+        </div>
+        <div class="row g-2 align-items-end">
+          <div class="col-6">
+            <label class="form-label fw-semibold">Key column</label>
+            <select id="lookupKeyCol" class="form-select form-select-sm">
+              <option value="">Select column...</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-semibold">Output</label>
+            <select id="lookupValueCol" class="form-select form-select-sm">
+              <option value="">Select column...</option>
+            </select>
+          </div>
+        </div>
+        <div class="mt-2">
+          <label class="form-label fw-semibold">Lookup word</label>
+          <div class="row g-2 align-items-end">
+            <div class="col-6">
+              <input id="lookupWord" class="form-control form-control-sm" placeholder="e.g. hello">
+            </div>
+          </div>
+        </div>
+        <div class="muted mt-2" style="font-size:11px;">Output token: ${MERGE_OPEN} lookup_value ${MERGE_CLOSE}</div>
+      `;
+
+      openInsertPanel();
+
+      setTimeout(() => {
+        const lookupFile = document.getElementById("lookupFile");
+        const keyCol = document.getElementById("lookupKeyCol");
+        const valueCol = document.getElementById("lookupValueCol");
+        const wordInput = document.getElementById("lookupWord");
+        const fileStatus = document.getElementById("lookupFileStatus");
+
+        function populateColumns(cols){
+          keyCol.innerHTML = '<option value="">Select column...</option>';
+          valueCol.innerHTML = '<option value="">Select column...</option>';
+          cols.forEach((c) => {
+            const opt1 = document.createElement("option");
+            opt1.value = c;
+            opt1.textContent = c;
+            keyCol.appendChild(opt1);
+
+            const opt2 = document.createElement("option");
+            opt2.value = c;
+            opt2.textContent = c;
+            valueCol.appendChild(opt2);
+          });
+        }
+
+        lookupFile?.addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if(!file) return;
+          if(file.name.toLowerCase().endsWith(".xlsx")){
+            populateColumns([]);
+            return;
+          }
+          if(fileStatus) fileStatus.textContent = "Uploading...";
+          const formData = new FormData();
+          formData.append("file", file);
+          fetch(WORKFLOW_LOOKUP_UPLOAD_URL, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "X-CSRFToken": getCookie("csrftoken") || CSRF_TOKEN,
+            },
+            body: formData,
+          }).then((res) => {
+            if(!res.ok){
+              return res.json().then((data) => Promise.reject(data));
+            }
+            return res.json();
+          }).then((data) => {
+            modalSave.dataset.lookupFilePath = data.file_path || "";
+            modalSave.dataset.lookupFileName = data.file_name || "";
+            if(fileStatus) fileStatus.textContent = `Uploaded: ${data.file_name || "CSV"}`;
+          }).catch((err) => {
+            const msg = err && err.error ? err.error : "Upload failed.";
+            if(fileStatus) fileStatus.textContent = msg;
+          });
+          const reader = new FileReader();
+          reader.onload = () => {
+            const text = String(reader.result || "");
+            const firstLine = text.split(/\r?\n/)[0] || "";
+            const cols = firstLine.split(",").map(c => c.trim()).filter(Boolean);
+            populateColumns(cols);
+          };
+          reader.readAsText(file);
+        });
+
+        modalSave.dataset.lookupKey = "";
+        modalSave.dataset.lookupValue = "";
+        modalSave.dataset.lookupWord = "";
+        modalSave.dataset.lookupField = "";
+        modalSave.dataset.lookupFilePath = "";
+        modalSave.dataset.lookupFileName = "";
+
+        keyCol?.addEventListener("change", () => {
+          modalSave.dataset.lookupKey = keyCol.value || "";
+        });
+        valueCol?.addEventListener("change", () => {
+          modalSave.dataset.lookupValue = valueCol.value || "";
+        });
+        wordInput?.addEventListener("input", () => {
+          modalSave.dataset.lookupWord = wordInput.value || "";
+        });
+
+        if(existing){
+          if(existing.data?.key_col){
+            modalSave.dataset.lookupKey = existing.data.key_col;
+            keyCol.value = existing.data.key_col;
+          }
+          if(existing.data?.value_col){
+            modalSave.dataset.lookupValue = existing.data.value_col;
+            valueCol.value = existing.data.value_col;
+          }
+          if(existing.data?.word){
+            modalSave.dataset.lookupWord = existing.data.word;
+            wordInput.value = existing.data.word;
+          }
+          if(existing.data?.file_path){
+            modalSave.dataset.lookupFilePath = existing.data.file_path;
+          }
+          if(existing.data?.file_name){
+            modalSave.dataset.lookupFileName = existing.data.file_name;
+            if(fileStatus) fileStatus.textContent = `Uploaded: ${existing.data.file_name}`;
+          }
+        }
+
+      }, 0);
+    }
+
+    blockModal.classList.add("is-open");
+  }
+
+  function closeModal(){
+    blockModal.classList.remove("is-open");
+    pendingBlock = null;
+    modalFocusedInput = null;
+    editingBlockId = null;
+    if(modalDelete){
+      modalDelete.style.display = "none";
+    }
+  }
+
+  let activeDrag = null;
+  let dragGhost = null;
+
+  function getGhostColor(type){
+    if(type === "form") return "#f97316";
+    if(type === "condition") return "#6366f1";
+    if(type === "email") return "#ef4444";
+    if(type === "sms") return "#22c55e";
+    if(type === "lookup") return "#0ea5e9";
+    return "#94a3b8";
+  }
+
+  function startGhostDrag(type, label, x, y){
+    dragGhost = document.createElement("div");
+    dragGhost.className = "drag-ghost";
+    dragGhost.style.background = getGhostColor(type);
+    dragGhost.textContent = label;
+    document.body.appendChild(dragGhost);
+    moveGhost(x, y);
+  }
+
+  function moveGhost(x, y){
+    if(!dragGhost) return;
+    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    dragGhost.style.left = `${x / zoom + 20}px`;
+    dragGhost.style.top = `${y / zoom }px`;
+  }
+
+  function endGhostDrag(){
+    if(dragGhost){
+      dragGhost.remove();
+      dragGhost = null;
+    }
+    activeDrag = null;
+  }
+
+  document.querySelectorAll(".side-icon").forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => {
+      const type = btn.dataset.block;
+      if(!type) return;
+      activeDrag = type;
+      startGhostDrag(type, btn.textContent.trim(), e.clientX, e.clientY);
+      e.preventDefault();
+    });
+  });
+
+  document.addEventListener("mousemove", (e) => {
+    if(!activeDrag) return;
+    moveGhost(e.clientX, e.clientY);
+  });
+
+  document.addEventListener("mouseup", (e) => {
+    if(!activeDrag) return;
+    if(workflowCanvas && workflowCanvas.contains(e.target)){
+      openModal(activeDrag);
+    }
+    endGhostDrag();
+  });
+
+  modalCancel?.addEventListener("click", closeModal);
+  blockModal?.addEventListener("click", (e) => {
+    if(e.target === blockModal) closeModal();
+  });
+
+  modalSave?.addEventListener("click", () => {
+    if(!pendingBlock) return;
+    const type = pendingBlock.type;
+    let nextBlock = null;
+
+    if(type === "form"){
+      const formId = document.getElementById("modalForm")?.value || "";
+      const formName = (formsList.find(f => String(f.id) === String(formId)) || {}).name || "";
+      nextBlock = {
+        type: "trigger",
+        className: "node-trigger",
+        icon: "F",
+        title: "Form trigger",
+        subtitle: formName || "Select a form",
+        data: { formId, formName },
+      };
+    }else if(type === "condition"){
+      let formId = document.getElementById("modalForm")?.value || "";
+      if(!formId){
+        const lastTrigger = [...flowBlocks].reverse().find(b => b.type === "trigger");
+        formId = lastTrigger?.data?.formId || "";
+      }
+      const formName = (formsList.find(f => String(f.id) === String(formId)) || {}).name || "";
+      const fieldKey = document.getElementById("modalField")?.value || "";
+      const fields = fieldsByForm[formId] || [];
+      const fieldObj = fields.find(f => f.key === fieldKey) || {};
+      const op = document.getElementById("modalOp")?.value || "eq";
+      const val = document.getElementById("modalVal")?.value || "";
+
+      nextBlock = {
+        type: "condition",
+        className: "node-filter",
+        icon: "C",
+        title: "Condition",
+        subtitle: `${formName} / ${fieldObj.label || fieldKey} ${op} ${val || "-"}`,
+        data: { formId, formName, fieldKey, fieldLabel: fieldObj.label || fieldKey, op, val },
+      };
+    }else if(type === "email" || type === "sms"){
+      const target = document.getElementById("modalTarget")?.value || (type === "email" ? "someone@example.com" : "+1 555 000");
+      const subject = document.getElementById("modalSubject")?.value || "";
+      const msg = document.getElementById("modalMsg")?.value || "Message body";
+      nextBlock = {
+        type,
+        className: type === "email" ? "node-email" : "node-sms",
+        icon: type === "email" ? "E" : "S",
+        title: type === "email" ? "Send email" : "Send text",
+        subtitle: `${target} - ${msg}`,
+        data: { type, target, subject, msg },
+      };
+    }else if(type === "lookup"){
+      const keyCol = modalSave.dataset.lookupKey || "";
+      const valueCol = modalSave.dataset.lookupValue || "";
+      const word = modalSave.dataset.lookupWord || "";
+      const lookupField = modalSave.dataset.lookupField || "";
+      const lookupFilePath = modalSave.dataset.lookupFilePath || "";
+      const lookupFileName = modalSave.dataset.lookupFileName || "";
+      nextBlock = {
+        type,
+        className: "node-lookup",
+        icon: "D",
+        title: "Dictionary lookup",
+        subtitle: `${keyCol || "key"} → ${valueCol || "value"} for "${word || "-"}"`,
+        data: {
+          key_col: keyCol,
+          value_col: valueCol,
+          word,
+          field: lookupField,
+          file_path: lookupFilePath,
+          file_name: lookupFileName,
+        },
+      };
+    }
+
+    if(nextBlock){
+      if(editingBlockId){
+        const idx = flowBlocks.findIndex(b => String(b.id) === String(editingBlockId));
+        if(idx > -1){
+          flowBlocks[idx] = { id: flowBlocks[idx].id, ...nextBlock };
+        }
+      }else{
+        flowBlocks.push({ id: blockId++, ...nextBlock });
+      }
+    }
+
+    closeModal();
+    renderFlow();
+  });
+
+  modalDelete?.addEventListener("click", () => {
+    if(!editingBlockId) return;
+    flowBlocks = flowBlocks.filter(b => String(b.id) !== String(editingBlockId));
+    closeModal();
+    renderFlow();
+  });
+
+  workflowList?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if(!btn) return;
+    const id = btn.dataset.id;
+    const action = btn.dataset.action;
+    if(action === "load"){
+      const wf = savedWorkflows.find(w => String(w.id) === String(id));
+      loadWorkflow(wf);
+    }
+    if(action === "delete"){
+      if(confirm("Delete this workflow?")){
+        deleteWorkflow(id);
+      }
+    }
+  });
+
+  flowNodes?.addEventListener("click", (e) => {
+    const node = e.target.closest(".flow-node");
+    if(!node || node.classList.contains("is-dragging")) return;
+    const id = node.dataset.id;
+    const existing = flowBlocks.find(b => String(b.id) === String(id));
+    if(!existing) return;
+    const modalType = existing.type === "trigger" ? "form" : existing.type;
+    openModal(modalType, existing);
+  });
+
+  flowNodes?.addEventListener("dragstart", (e) => {
+    const node = e.target.closest(".flow-node");
+    if(!node) return;
+    dragId = node.dataset.id;
+    node.classList.add("is-dragging");
+    e.dataTransfer.effectAllowed = "move";
+  });
+
+  flowNodes?.addEventListener("dragend", () => {
+    dragId = null;
+    flowNodes.querySelectorAll(".flow-node").forEach(n => n.classList.remove("is-dragging", "drag-over"));
+  });
+
+  flowNodes?.addEventListener("dragover", (e) => {
+    const node = e.target.closest(".flow-node");
+    if(!node) return;
+    e.preventDefault();
+    flowNodes.querySelectorAll(".flow-node").forEach(n => n.classList.remove("drag-over"));
+    node.classList.add("drag-over");
+  });
+
+    flowNodes?.addEventListener("drop", (e) => {
+      e.preventDefault();
+    const node = e.target.closest(".flow-node");
+    if(!dragId) return;
+
+    if(!node){
+      const fromIdx = flowBlocks.findIndex(b => String(b.id) === String(dragId));
+      if(fromIdx > -1){
+        const [moved] = flowBlocks.splice(fromIdx, 1);
+        flowBlocks.push(moved);
+        renderFlow();
+      }
+      return;
+    }
+
+    const targetId = node.dataset.id;
+    if(targetId === dragId) return;
+    const fromIdx = flowBlocks.findIndex(b => String(b.id) === String(dragId));
+    const toIdx = flowBlocks.findIndex(b => String(b.id) === String(targetId));
+    if(fromIdx < 0 || toIdx < 0) return;
+    const [moved] = flowBlocks.splice(fromIdx, 1);
+    flowBlocks.splice(toIdx, 0, moved);
+    renderFlow();
+  });
+
+  renderFlow();
+  renderWorkflowList();
+  runOnceButton?.addEventListener("click", runOnce);
+  saveWorkflowButton?.addEventListener("click", saveWorkflow);
+  newFlowButton?.addEventListener("click", resetFlow);
+</script>
+
+{% endblock %}
